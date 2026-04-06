@@ -1,0 +1,844 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import { 
+  ClipboardList, 
+  Users, 
+  FileText, 
+  LogOut, 
+  Plus, 
+  CheckCircle, 
+  Download, 
+  Trash2, 
+  Edit2, 
+  UserPlus, 
+  UserMinus, 
+  Save, 
+  Calendar, 
+  LayoutDashboard, 
+  Clock, 
+  HelpCircle, 
+  Shirt, 
+  Footprints, 
+  Wrench, 
+  Database, 
+  ShieldCheck, 
+  Terminal, 
+  AlertCircle,
+  UserCheck,
+  Menu,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  Search
+} from 'lucide-react';
+
+// --- COMPONENTES DE UI ---
+const Card = ({ children, className = "" }) => (
+  <div className={`bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 ${className}`}>
+    {children}
+  </div>
+);
+
+const Button = ({ children, onClick, variant = 'primary', className = "", disabled = false, type = "button" }) => {
+  const variants = {
+    primary: 'bg-blue-600 text-white hover:bg-blue-700 shadow-md shadow-blue-500/20',
+    secondary: 'bg-slate-100 text-slate-700 hover:bg-slate-200',
+    danger: 'bg-red-500 text-white hover:bg-red-600 shadow-md shadow-red-500/20',
+    success: 'bg-emerald-500 text-white hover:bg-emerald-600 shadow-md shadow-emerald-500/20',
+    outline: 'border border-slate-300 text-slate-700 hover:bg-slate-50'
+  };
+  return (
+    <button 
+      type={type}
+      disabled={disabled}
+      onClick={onClick} 
+      className={`px-4 py-2.5 rounded-xl font-medium transition-all flex items-center justify-center gap-2 disabled:opacity-50 text-sm ${variants[variant]} ${className}`}
+    >
+      {children}
+    </button>
+  );
+};
+
+// --- FUNCIONES DE FECHAS ---
+const getDayName = (dateString) => {
+  if (!dateString) return '';
+  const date = new Date(dateString + 'T12:00:00'); 
+  const days = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  return days[date.getDay()];
+};
+
+const getTodayStr = () => new Date().toISOString().split('T')[0];
+
+const formatDateStr = (d) => {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const getStartOfWeek = (d) => {
+  const date = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const day = date.getDay();
+  const diff = date.getDate() - day + (day === 0 ? -6 : 1); // Lunes como inicio
+  return new Date(date.setDate(diff));
+};
+
+const getEndOfWeek = (start) => {
+  const date = new Date(start.getTime());
+  date.setDate(date.getDate() + 6);
+  return date;
+};
+
+const addWeeks = (d, weeks) => {
+  const date = new Date(d.getTime());
+  date.setDate(date.getDate() + weeks * 7);
+  return date;
+};
+
+const addMonths = (d, months) => {
+  const date = new Date(d.getTime());
+  date.setMonth(date.getMonth() + months);
+  return date;
+};
+
+// --- DATOS INICIALES ---
+const INITIAL_USERS = [
+  { id: '0', username: 'soporte', password: 'soporte', name: 'Soporte Técnico', rut: '0-0', role: 'support', enabled: true, tallaCamisa: 'L', tallaPantalon: '44', tallaCalzado: '43' },
+  { id: '1', username: 'admin', password: 'admin', name: 'Administrador General', rut: '1-1', role: 'admin', enabled: true, tallaCamisa: 'L', tallaPantalon: '44', tallaCalzado: '43' },
+  { id: '2', username: 'gestion', password: 'gestion', name: 'Gestor de Turnos', rut: '2-2', role: 'manager', enabled: true, tallaCamisa: 'M', tallaPantalon: '42', tallaCalzado: '41' },
+  { id: '3', username: 'usuario1', password: 'usuario1', name: 'Juan Pérez', rut: '12.345.678-9', role: 'user', enabled: true, tallaCamisa: 'M', tallaPantalon: '40', tallaCalzado: '42' },
+  { id: '4', username: 'usuario2', password: 'usuario2', name: 'María González', rut: '15.678.901-2', role: 'user', enabled: true, tallaCamisa: 'S', tallaPantalon: '38', tallaCalzado: '37' },
+  { id: '5', username: 'usuario3', password: 'usuario3', name: 'Carlos Silva', rut: '16.123.456-7', role: 'user', enabled: true, tallaCamisa: 'L', tallaPantalon: '44', tallaCalzado: '43' },
+  { id: '6', username: 'usuario4', password: 'usuario4', name: 'Ana Rojas', rut: '17.987.654-3', role: 'user', enabled: true, tallaCamisa: 'M', tallaPantalon: '38', tallaCalzado: '38' },
+  { id: '7', username: 'usuario5', password: 'usuario5', name: 'Luis Morales', rut: '18.456.789-0', role: 'user', enabled: true, tallaCamisa: 'XL', tallaPantalon: '46', tallaCalzado: '44' },
+  { id: '8', username: 'usuario6', password: 'usuario6', name: 'Elena Torres', rut: '19.321.654-K', role: 'user', enabled: true, tallaCamisa: 'S', tallaPantalon: '36', tallaCalzado: '37' },
+];
+
+const INITIAL_SHIFTS = [
+  // Semana anterior (Fines de Marzo / Inicios de Abril)
+  { id: 's_old1', userId: '3', userName: 'Juan Pérez', day: 'Lunes', date: '2026-03-30', type: 'Jornada normal', entry: '08:00', exit: '18:00', location: 'Agrosuper Bollenar' },
+  { id: 's_old2', userId: '4', userName: 'María González', day: 'Lunes', date: '2026-03-30', type: 'Jornada normal', entry: '08:00', exit: '18:00', location: 'Planta Paine' },
+  { id: 's_old3', userId: '5', userName: 'Carlos Silva', day: 'Martes', date: '2026-03-31', type: 'Jornada normal', entry: '08:00', exit: '18:00', location: 'Planta Paine' },
+  { id: 's_old4', userId: '6', userName: 'Ana Rojas', day: 'Miércoles', date: '2026-04-01', type: 'Jornada normal', entry: '08:00', exit: '18:00', location: 'Agrosuper Lo Miranda' },
+  { id: 's_old5', userId: '3', userName: 'Juan Pérez', day: 'Jueves', date: '2026-04-02', type: 'Jornada normal', entry: '08:00', exit: '18:00', location: 'Agrosuper Bollenar' },
+  { id: 's_old6', userId: '7', userName: 'Luis Morales', day: 'Viernes', date: '2026-04-03', type: 'Jornada Viernes', entry: '08:00', exit: '17:00', location: 'Agrosuper San Vicente' },
+  { id: 's_old7', userId: '4', userName: 'María González', day: 'Sábado', date: '2026-04-04', type: 'Disponibilidad', entry: '', exit: '', location: 'Casa Seba' },
+  
+  // Semana actual (Abril)
+  { id: 's1', userId: '3', userName: 'Juan Pérez', day: 'Lunes', date: '2026-04-06', type: 'Jornada normal', entry: '08:00', exit: '18:00', location: 'Agrosuper Bollenar' },
+  { id: 's2', userId: '4', userName: 'María González', day: 'Lunes', date: '2026-04-06', type: 'Jornada normal', entry: '08:00', exit: '18:00', location: 'Casa Seba' },
+  { id: 's3', userId: '5', userName: 'Carlos Silva', day: 'Lunes', date: '2026-04-06', type: 'Jornada normal', entry: '08:00', exit: '18:00', location: 'Planta Paine' },
+  { id: 's4', userId: '8', userName: 'Elena Torres', day: 'Lunes', date: '2026-04-06', type: 'Emergencia', entry: '20:00', exit: '23:30', location: 'Agrosuper Loncoche' },
+  
+  { id: 's5', userId: '3', userName: 'Juan Pérez', day: 'Martes', date: '2026-04-07', type: 'Jornada normal', entry: '08:00', exit: '18:00', location: 'Casa José' },
+  { id: 's6', userId: '4', userName: 'María González', day: 'Martes', date: '2026-04-07', type: 'Jornada normal', entry: '08:00', exit: '18:00', location: 'Casa Seba' },
+  { id: 's7', userId: '6', userName: 'Ana Rojas', day: 'Martes', date: '2026-04-07', type: 'Jornada normal', entry: '08:00', exit: '18:00', location: 'Agrosuper Lo Miranda' },
+  
+  { id: 's8', userId: '4', userName: 'María González', day: 'Miércoles', date: '2026-04-08', type: 'Jornada normal', entry: '08:00', exit: '18:00', location: 'Casa Jose' },
+  { id: 's9', userId: '7', userName: 'Luis Morales', day: 'Miércoles', date: '2026-04-08', type: 'Jornada normal', entry: '08:00', exit: '18:00', location: 'Agrosuper San Vicente' },
+  { id: 's10', userId: '5', userName: 'Carlos Silva', day: 'Miércoles', date: '2026-04-08', type: 'Emergencia', entry: '19:00', exit: '22:00', location: 'Planta Paine' },
+  
+  { id: 's11', userId: '4', userName: 'María González', day: 'Jueves', date: '2026-04-09', type: 'Jornada normal', entry: '08:00', exit: '18:00', location: 'Agrosuper Loncoche' },
+  { id: 's12', userId: '8', userName: 'Elena Torres', day: 'Jueves', date: '2026-04-09', type: 'Jornada normal', entry: '08:00', exit: '18:00', location: 'Agrosuper Loncoche' },
+  
+  { id: 's13', userId: '3', userName: 'Juan Pérez', day: 'Viernes', date: '2026-04-10', type: 'Jornada Viernes', entry: '08:00', exit: '17:00', location: 'Agrosuper Bollenar' },
+  { id: 's14', userId: '4', userName: 'María González', day: 'Viernes', date: '2026-04-10', type: 'Jornada Viernes', entry: '08:00', exit: '17:00', location: 'Casa Seba' },
+  { id: 's15', userId: '6', userName: 'Ana Rojas', day: 'Viernes', date: '2026-04-10', type: 'Jornada Viernes', entry: '08:00', exit: '17:00', location: 'Agrosuper Lo Miranda' },
+  
+  { id: 's16', userId: '5', userName: 'Carlos Silva', day: 'Sábado', date: '2026-04-11', type: 'Disponibilidad', entry: '', exit: '', location: 'Planta Paine' },
+  { id: 's17', userId: '7', userName: 'Luis Morales', day: 'Domingo', date: '2026-04-12', type: 'Disponibilidad', entry: '', exit: '', location: 'Agrosuper San Vicente' },
+];
+
+export default function App() {
+  // Estado Global
+  const [currentUser, setCurrentUser] = useState(null);
+  const [users, setUsers] = useState(INITIAL_USERS);
+  const [shifts, setShifts] = useState(INITIAL_SHIFTS);
+  const [view, setView] = useState('login');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [error, setError] = useState('');
+  
+  // Modales y Formularios
+  const [isUserModalOpen, setIsUserModalOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState(null);
+  const [isDispModalOpen, setIsDispModalOpen] = useState(false);
+  const [dispModalHours, setDispModalHours] = useState({ entry: '09:00', exit: '11:00' });
+  const [isShiftEditorOpen, setIsShiftEditorOpen] = useState(false);
+  const [editingShift, setEditingShift] = useState(null);
+
+  // Control Semanal/Mensual
+  const [controlMode, setControlMode] = useState('semanal'); // 'semanal' o 'mensual'
+  const [controlDate, setControlDate] = useState(new Date());
+
+  const [userSearch, setUserSearch] = useState('');
+
+  const [shiftForm, setShiftForm] = useState({
+    date: getTodayStr(),
+    type: 'Jornada normal',
+    entry: '08:00',
+    exit: '18:00',
+    location: ''
+  });
+
+  const handleDateChange = (date) => {
+    const dayName = getDayName(date);
+    let type = 'Jornada normal';
+    let entry = '08:00';
+    let exit = '18:00';
+
+    if (dayName === 'Viernes') {
+      type = 'Jornada Viernes';
+      exit = '17:00';
+    } else if (dayName === 'Sábado' || dayName === 'Domingo') {
+      type = 'Disponibilidad';
+      entry = '';
+      exit = '';
+    }
+
+    setShiftForm(prev => ({ ...prev, date, type, entry, exit }));
+    setError('');
+  };
+
+  useEffect(() => {
+    if (currentUser) {
+      handleDateChange(getTodayStr());
+    }
+  }, [currentUser]);
+
+  // --- LÓGICA DE TURNOS ---
+  const handleTypeChange = (newType) => {
+    let newEntry = shiftForm.entry;
+    let newExit = shiftForm.exit;
+    if (newType === 'Jornada normal') { newEntry = '08:00'; newExit = '18:00'; }
+    else if (newType === 'Jornada Viernes') { newEntry = '08:00'; newExit = '17:00'; }
+    else if (newType === 'Disponibilidad') { newEntry = ''; newExit = ''; }
+    else if (newType === 'Emergencia' && (newEntry === '' || newExit === '')) {
+      newEntry = '09:00'; newExit = '11:00';
+    }
+    setShiftForm({ ...shiftForm, type: newType, entry: newEntry, exit: newExit });
+  };
+
+  const validateShift = (e) => {
+    e.preventDefault();
+    setError('');
+    const isDuplicate = shifts.some(s => 
+      s.userId === currentUser.id && s.date === shiftForm.date && 
+      s.type !== 'Emergencia' && shiftForm.type !== 'Emergencia'
+    );
+    if (isDuplicate) return setError(`Ya registraste un turno (${shiftForm.type}) para esta fecha.`);
+    
+    if (shiftForm.type === 'Disponibilidad') setIsDispModalOpen(true);
+    else processSaveShift(shiftForm);
+  };
+
+  const processSaveShift = (formData) => {
+    const newShift = {
+      id: Date.now().toString(),
+      userId: currentUser.id,
+      userName: currentUser.name,
+      day: getDayName(formData.date),
+      ...formData
+    };
+    setShifts([newShift, ...shifts]);
+    handleDateChange(formData.date);
+    setShiftForm(prev => ({ ...prev, location: '' }));
+    setIsDispModalOpen(false);
+  };
+
+  const handleAdminShiftSave = (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const selectedUser = users.find(u => u.id === f.userId.value);
+    const data = {
+      id: editingShift ? editingShift.id : Date.now().toString(),
+      userId: f.userId.value,
+      userName: selectedUser.name,
+      date: f.date.value,
+      day: getDayName(f.date.value),
+      type: f.type.value,
+      entry: f.entry ? f.entry.value : '',
+      exit: f.exit ? f.exit.value : '',
+      location: f.location.value
+    };
+    if (editingShift) setShifts(shifts.map(s => s.id === editingShift.id ? data : s));
+    else setShifts([data, ...shifts]);
+    setIsShiftEditorOpen(false);
+    setEditingShift(null);
+  };
+
+  const handleLogin = (e) => {
+    e.preventDefault();
+    setError('');
+    const found = users.find(u => u.username === e.target.username.value && u.password === e.target.password.value);
+    if (found) {
+      if (!found.enabled) return setError('Cuenta inhabilitada.');
+      setCurrentUser(found);
+      setView(found.role === 'user' ? 'dashboard' : 'control');
+    } else setError('Credenciales incorrectas.');
+  };
+
+  const myShifts = shifts.filter(s => s.userId === currentUser?.id);
+
+  const filteredUsers = useMemo(() => {
+    return users.filter(u =>
+      u.name.toLowerCase().includes(userSearch.toLowerCase()) ||
+      u.rut.toLowerCase().includes(userSearch.toLowerCase()) ||
+      u.role.toLowerCase().includes(userSearch.toLowerCase())
+    );
+  }, [users, userSearch]);
+
+  // Filtros de Control Operativo
+  const filteredControlData = useMemo(() => {
+    let start, end, label;
+    
+    if (controlMode === 'semanal') {
+      start = getStartOfWeek(controlDate);
+      end = getEndOfWeek(start);
+      label = `Semana del ${start.getDate()} ${start.toLocaleString('es-CL', { month: 'short' })} al ${end.getDate()} ${end.toLocaleString('es-CL', { month: 'short' })}`;
+    } else {
+      start = new Date(controlDate.getFullYear(), controlDate.getMonth(), 1);
+      end = new Date(controlDate.getFullYear(), controlDate.getMonth() + 1, 0);
+      let monthName = start.toLocaleString('es-CL', { month: 'long', year: 'numeric' });
+      label = monthName.charAt(0).toUpperCase() + monthName.slice(1);
+    }
+
+    const startStr = formatDateStr(start);
+    const endStr = formatDateStr(end);
+
+    const groups = {};
+    const filtered = shifts.filter(s => s.date >= startStr && s.date <= endStr).sort((a, b) => b.date.localeCompare(a.date)); // Orden descendente
+    
+    filtered.forEach(s => {
+      if (!groups[s.date]) groups[s.date] = [];
+      groups[s.date].push(s);
+    });
+
+    return { groups, label };
+  }, [shifts, controlMode, controlDate]);
+
+
+  // VISTA DE INGRESO (LOGIN)
+  if (view === 'login') return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4 font-sans text-slate-800">
+      <Card className="w-full max-w-md shadow-xl border-0 sm:p-10">
+        <div className="text-center mb-8">
+          <div className="bg-blue-600 w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 text-white shadow-lg shadow-blue-500/30">
+            <ClipboardList size={32} />
+          </div>
+          <h1 className="text-3xl font-bold text-slate-900 tracking-tight">TurnoPro</h1>
+          <p className="text-sm text-slate-500 mt-2">Sistema de Gestión de Operaciones</p>
+        </div>
+        <form onSubmit={handleLogin} className="space-y-4">
+          <input name="username" placeholder="Usuario" required className="w-full p-3.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-sm" />
+          <input name="password" type="password" placeholder="Contraseña" required className="w-full p-3.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-sm" />
+          {error && <div className="p-3 bg-red-50 text-red-600 rounded-xl text-sm font-medium border border-red-100 flex items-center gap-2"><AlertCircle size={16}/> {error}</div>}
+          <Button type="submit" className="w-full py-3.5 text-base mt-2">Ingresar al Portal</Button>
+        </form>
+      </Card>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row font-sans text-slate-800">
+      
+      {/* SIDEBAR */}
+      <aside className={`fixed md:static inset-y-0 left-0 w-72 bg-slate-900 text-slate-300 z-50 transition-transform duration-300 shadow-2xl md:shadow-none ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
+        <div className="p-6 h-full flex flex-col overflow-y-auto">
+          <div className="flex items-center gap-3 mb-10 text-white">
+            <div className="bg-blue-600 p-2 rounded-xl shadow-lg shadow-blue-600/30"><ClipboardList size={24} /></div>
+            <span className="font-bold text-2xl tracking-tight">TurnoPro</span>
+          </div>
+          
+          <nav className="space-y-2 flex-1">
+            <button onClick={() => { setView('dashboard'); setSidebarOpen(false); }} className={`w-full flex items-center gap-3 p-3.5 rounded-xl text-sm font-medium transition-colors ${view === 'dashboard' ? 'bg-blue-600 text-white' : 'hover:bg-slate-800 hover:text-white'}`}>
+              <LayoutDashboard size={20} /> Mi Bitácora
+            </button>
+            {(currentUser.role !== 'user') && (
+              <>
+                <button onClick={() => { setView('control'); setSidebarOpen(false); }} className={`w-full flex items-center gap-3 p-3.5 rounded-xl text-sm font-medium transition-colors ${view === 'control' ? 'bg-blue-600 text-white' : 'hover:bg-slate-800 hover:text-white'}`}>
+                  <Calendar size={20} /> Control de Turnos
+                </button>
+                <button onClick={() => { setView('reports'); setSidebarOpen(false); }} className={`w-full flex items-center gap-3 p-3.5 rounded-xl text-sm font-medium transition-colors ${view === 'reports' ? 'bg-blue-600 text-white' : 'hover:bg-slate-800 hover:text-white'}`}>
+                  <FileText size={20} /> Reportes
+                </button>
+              </>
+            )}
+            {(currentUser.role === 'admin' || currentUser.role === 'support') && (
+              <button onClick={() => { setView('users'); setSidebarOpen(false); }} className={`w-full flex items-center gap-3 p-3.5 rounded-xl text-sm font-medium transition-colors ${view === 'users' ? 'bg-blue-600 text-white' : 'hover:bg-slate-800 hover:text-white'}`}>
+                <Users size={20} /> Gestión de Personal
+              </button>
+            )}
+            {currentUser.role === 'support' && (
+              <button onClick={() => { setView('support_tools'); setSidebarOpen(false); }} className={`w-full flex items-center gap-3 p-3.5 rounded-xl text-sm font-medium transition-colors mt-6 border border-slate-700/50 ${view === 'support_tools' ? 'bg-slate-800 text-blue-400 border-blue-500/50' : 'hover:bg-slate-800 hover:text-blue-400'}`}>
+                <Wrench size={20} /> Herramientas Soporte
+              </button>
+            )}
+          </nav>
+
+          <div className="pt-6 border-t border-slate-800 mt-auto">
+            <div className="bg-slate-800 p-4 rounded-xl mb-4">
+              <p className="text-[11px] text-blue-400 font-medium uppercase tracking-wider mb-1">{currentUser.role === 'manager' ? 'Gestión' : currentUser.role}</p>
+              <p className="text-sm font-semibold text-white truncate">{currentUser.name}</p>
+            </div>
+            <button onClick={() => { setCurrentUser(null); setView('login'); }} className="flex items-center gap-3 text-slate-400 text-sm hover:text-red-400 p-2 transition-colors w-full">
+              <LogOut size={18} /> Cerrar Sesión
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* HEADER MÓVIL */}
+      <header className="md:hidden h-16 bg-white border-b flex items-center justify-between px-4 sticky top-0 z-40">
+        <button onClick={() => setSidebarOpen(true)} className="p-2 text-slate-600 hover:bg-slate-100 rounded-lg">
+          <Menu />
+        </button>
+        <span className="font-bold text-lg">TurnoPro</span>
+        <div className="w-10"></div>
+      </header>
+
+      {/* CONTENIDO PRINCIPAL */}
+      <main className="flex-1 flex flex-col h-full md:h-screen overflow-hidden">
+        <header className="hidden md:flex h-20 bg-white border-b border-slate-200 items-center justify-between px-8 shrink-0 z-10">
+          <h2 className="text-xl font-semibold text-slate-800">
+            {view === 'dashboard' ? 'Mi Bitácora' : view === 'control' ? 'Control de Turnos' : view === 'reports' ? 'Cierre de Registros' : view === 'support_tools' ? 'Soporte Técnico' : 'Directorio de Personal'}
+          </h2>
+          <div className="bg-slate-100 px-4 py-2 rounded-lg border border-slate-200 flex items-center gap-2">
+             <Calendar size={16} className="text-slate-500"/>
+             <span className="text-xs text-slate-600 font-medium">
+               {new Date().toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' })}
+             </span>
+          </div>
+        </header>
+
+        <div className="flex-1 overflow-y-auto p-4 md:p-8">
+          <div className="max-w-6xl mx-auto space-y-6">
+            
+            {/* VISTA: CONTROL SEMANAL/MENSUAL */}
+            {view === 'control' && (
+              <div className="space-y-6 animate-in fade-in">
+                {/* Controles Superiores */}
+                <Card className="flex flex-col sm:flex-row justify-between items-center gap-4">
+                  <div className="flex items-center bg-slate-100 p-1 rounded-xl w-full sm:w-auto">
+                    <button 
+                      onClick={() => setControlMode('semanal')}
+                      className={`flex-1 sm:flex-none px-4 py-2 text-sm font-medium rounded-lg transition-colors ${controlMode === 'semanal' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-600 hover:text-slate-900'}`}
+                    >Semanal</button>
+                    <button 
+                      onClick={() => setControlMode('mensual')}
+                      className={`flex-1 sm:flex-none px-4 py-2 text-sm font-medium rounded-lg transition-colors ${controlMode === 'mensual' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-600 hover:text-slate-900'}`}
+                    >Mensual</button>
+                  </div>
+                  
+                  <div className="flex items-center gap-3">
+                    <button 
+                      onClick={() => setControlDate(controlMode === 'semanal' ? addWeeks(controlDate, -1) : addMonths(controlDate, -1))}
+                      className="p-2 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600"
+                    ><ChevronLeft size={20}/></button>
+                    
+                    <span className="text-sm font-semibold min-w-[160px] text-center">{filteredControlData.label}</span>
+                    
+                    <button 
+                      onClick={() => setControlDate(controlMode === 'semanal' ? addWeeks(controlDate, 1) : addMonths(controlDate, 1))}
+                      className="p-2 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600"
+                    ><ChevronRight size={20}/></button>
+                  </div>
+                </Card>
+
+                {/* Listado de Turnos */}
+                {Object.keys(filteredControlData.groups).length === 0 ? (
+                  <Card className="text-center py-20 border-dashed border-2">
+                    <Calendar size={48} className="mx-auto mb-3 text-slate-300"/>
+                    <p className="text-slate-500 font-medium">No se encontraron registros en este periodo.</p>
+                  </Card>
+                ) : (
+                  Object.keys(filteredControlData.groups).map(date => (
+                    <div key={date} className="space-y-3">
+                      <div className="flex items-center gap-3">
+                        <h4 className="text-sm font-semibold text-slate-700 bg-white px-3 py-1.5 rounded-lg shadow-sm border border-slate-100">
+                          {getDayName(date)}, {date.split('-').reverse().join('/')}
+                        </h4>
+                        <div className="h-px bg-slate-200 flex-1"></div>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {filteredControlData.groups[date].map(s => (
+                          <div key={s.id} className={`bg-white border-l-4 p-4 rounded-xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow ${s.type === 'Emergencia' ? 'border-l-red-500' : s.type === 'Disponibilidad' ? 'border-l-emerald-500' : 'border-l-blue-500'}`}>
+                            <div className="flex justify-between items-start mb-2">
+                              <p className="font-semibold text-slate-800 truncate">{s.userName}</p>
+                              <span className={`text-[10px] font-medium px-2 py-1 rounded-md ${s.type === 'Emergencia' ? 'bg-red-50 text-red-600' : s.type === 'Disponibilidad' ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600'}`}>{s.type}</span>
+                            </div>
+                            <div className="space-y-1.5 text-sm text-slate-600">
+                              <div className="flex items-center gap-2">
+                                <Clock size={14} className="text-slate-400" />
+                                {s.type === 'Disponibilidad' ? 'Sin horario asignado' : `${s.entry || '--:--'} a ${s.exit || '--:--'}`}
+                              </div>
+                              <p className="flex items-center gap-2 truncate">📍 {s.location || 'Ubicación pendiente'}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {/* VISTA: MI BITÁCORA */}
+            {view === 'dashboard' && (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in slide-in-from-bottom-2 duration-300">
+                <div className="lg:col-span-1 space-y-6">
+                  <Card className="sticky top-4">
+                    <h3 className="text-lg font-semibold text-slate-800 mb-6 flex items-center gap-2"><Plus size={20} className="text-blue-500"/> Reportar Mi Turno</h3>
+                    <form onSubmit={validateShift} className="space-y-4">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-slate-600">Fecha del Reporte</label>
+                        <input 
+                          type="date" 
+                          disabled={currentUser.role === 'user'} 
+                          className={`w-full p-3 border border-slate-300 rounded-lg text-sm bg-white outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-colors ${currentUser.role === 'user' ? 'bg-slate-50 text-slate-500 cursor-not-allowed' : ''}`} 
+                          value={shiftForm.date}
+                          onChange={(e) => handleDateChange(e.target.value)}
+                        />
+                      </div>
+                      
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-slate-600">Tipo de Jornada</label>
+                        <select className="w-full p-3 border border-slate-300 rounded-lg text-sm bg-white outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" value={shiftForm.type} onChange={(e) => handleTypeChange(e.target.value)}>
+                          <option>Jornada normal</option><option>Jornada Viernes</option><option>Emergencia</option><option>Disponibilidad</option>
+                        </select>
+                      </div>
+
+                      {shiftForm.type !== 'Disponibilidad' && (
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-medium text-slate-600 block">Entrada</label>
+                            <input type="time" className="w-full p-3 border border-slate-300 rounded-lg text-sm bg-white text-center focus:border-blue-500 focus:ring-1 focus:ring-blue-500" value={shiftForm.entry} onChange={(e) => setShiftForm({...shiftForm, entry: e.target.value})} />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-medium text-slate-600 block">Salida</label>
+                            <input type="time" className="w-full p-3 border border-slate-300 rounded-lg text-sm bg-white text-center focus:border-blue-500 focus:ring-1 focus:ring-blue-500" value={shiftForm.exit} onChange={(e) => setShiftForm({...shiftForm, exit: e.target.value})} />
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-slate-600">Ubicación / Faena</label>
+                        <input placeholder="Ej: Planta Sur" required className="w-full p-3 border border-slate-300 rounded-lg text-sm bg-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500" value={shiftForm.location} onChange={(e) => setShiftForm({...shiftForm, location: e.target.value})} />
+                      </div>
+
+                      {error && <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm flex items-center gap-2"><AlertCircle size={16}/> {error}</div>}
+
+                      <Button type="submit" className="w-full pt-3 pb-3 mt-2">Guardar Reporte Diario</Button>
+                    </form>
+                  </Card>
+                </div>
+
+                <div className="lg:col-span-2">
+                  <Card className="p-0 overflow-hidden">
+                    <div className="p-4 sm:p-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+                       <h3 className="text-sm font-semibold text-slate-700">Mi Actividad Reciente</h3>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm text-left whitespace-nowrap">
+                        <thead className="bg-slate-50 text-slate-500 border-b border-slate-100">
+                          <tr><th className="px-5 py-3 font-medium">Fecha</th><th className="px-5 py-3 font-medium">Jornada</th><th className="px-5 py-3 font-medium">Horario</th><th className="px-5 py-3 font-medium">Lugar</th></tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {myShifts.length === 0 ? (
+                            <tr><td colSpan="4" className="py-12 text-center text-slate-400">Aún no has registrado turnos.</td></tr>
+                          ) : (
+                            myShifts.sort((a,b) => b.date.localeCompare(a.date)).map(s => (
+                              <tr key={s.id} className="hover:bg-slate-50 transition-colors">
+                                <td className="px-5 py-3">
+                                  <div className="font-medium text-slate-800">{s.date.split('-').reverse().join('/')}</div>
+                                  <div className="text-xs text-slate-500">{s.day}</div>
+                                </td>
+                                <td className="px-5 py-3"><span className={`px-2 py-1 rounded-md text-xs font-medium ${s.type === 'Emergencia' ? 'bg-red-50 text-red-600' : s.type === 'Disponibilidad' ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600'}`}>{s.type}</span></td>
+                                <td className="px-5 py-3 text-slate-600">{s.entry ? `${s.entry} - ${s.exit}` : '-- : --'}</td>
+                                <td className="px-5 py-3 text-slate-600 truncate max-w-[150px]">📍 {s.location}</td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </Card>
+                </div>
+              </div>
+            )}
+
+            {/* VISTA: REPORTE MENSUAL (TABLA GENERAL) */}
+            {view === 'reports' && (
+              <div className="space-y-6 animate-in fade-in">
+                <Card className="p-0 overflow-hidden">
+                  <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-slate-50/50">
+                    <div>
+                      <h3 className="text-lg font-semibold text-slate-800">Cierre de Registros</h3>
+                      <p className="text-sm text-slate-500 mt-1">Historial completo del equipo</p>
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+                      <Button onClick={() => { setEditingShift(null); setIsShiftEditorOpen(true); }} className="px-4 py-2 text-sm bg-slate-800 text-white hover:bg-slate-900"><UserCheck size={16}/> Registro Manual</Button>
+                      <Button onClick={exportShiftsCSV} variant="success" className="px-4 py-2 text-sm"><Download size={16}/> Exportar Excel</Button>
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left whitespace-nowrap">
+                      <thead className="bg-slate-50 text-slate-500 border-b border-slate-100">
+                        <tr><th className="px-6 py-4 font-medium">Trabajador</th><th className="px-6 py-4 font-medium">Fecha</th><th className="px-6 py-4 font-medium">Tipo</th><th className="px-6 py-4 font-medium">Horario</th><th className="px-6 py-4 font-medium">Ubicación</th><th className="px-6 py-4 font-medium text-right">Acciones</th></tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {shifts.sort((a,b) => b.date.localeCompare(a.date)).map(s => (
+                          <tr key={s.id} className="hover:bg-slate-50 transition-colors">
+                            <td className="px-6 py-4 font-medium text-slate-800">{s.userName}</td>
+                            <td className="px-6 py-4 text-slate-600">{s.date.split('-').reverse().join('/')}</td>
+                            <td className="px-6 py-4"><span className="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700">{s.type}</span></td>
+                            <td className="px-6 py-4 text-slate-600">{s.entry ? `${s.entry} - ${s.exit}` : '--:--'}</td>
+                            <td className="px-6 py-4 text-slate-600 truncate max-w-[200px]">{s.location}</td>
+                            <td className="px-6 py-4 text-right">
+                               <div className="flex justify-end gap-2">
+                                  <button onClick={() => { setEditingShift(s); setIsShiftEditorOpen(true); }} className="text-blue-600 hover:bg-blue-50 p-1.5 rounded-lg transition-colors"><Edit2 size={18}/></button>
+                                  <button onClick={() => { if(confirm("¿Eliminar registro?")) setShifts(shifts.filter(sh => sh.id !== s.id)); }} className="text-red-500 hover:bg-red-50 p-1.5 rounded-lg transition-colors"><Trash2 size={18}/></button>
+                               </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </Card>
+              </div>
+            )}
+
+            {/* VISTA: GESTIÓN DE PERSONAL */}
+            {view === 'users' && (
+              <div className="space-y-6 animate-in fade-in">
+                <div className="flex flex-col lg:flex-row justify-between lg:items-center gap-4">
+                  <div>
+                    <h3 className="text-xl font-semibold text-slate-800">Directorio de Personal</h3>
+                    <p className="text-sm text-slate-500 mt-1">Gestión de accesos y logística de tallas</p>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                      <input
+                        type="text"
+                        placeholder="Buscar empleado..."
+                        className="pl-9 pr-4 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none w-full sm:w-64 transition-all"
+                        value={userSearch}
+                        onChange={(e) => setUserSearch(e.target.value)}
+                      />
+                    </div>
+                    <div className="flex gap-2 sm:gap-3">
+                      <Button onClick={exportLogisticsCSV} variant="success" className="px-4 py-2 text-sm flex-1 sm:flex-none"><Download size={16}/> Logística</Button>
+                      <Button onClick={() => { setEditingUser(null); setIsUserModalOpen(true); }} className="px-4 py-2 text-sm flex-1 sm:flex-none"><UserPlus size={18}/> Nuevo</Button>
+                    </div>
+                  </div>
+                </div>
+                
+                <Card className="p-0 overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left whitespace-nowrap">
+                      <thead className="bg-slate-50 text-slate-500 border-b border-slate-100">
+                        <tr>
+                          <th className="px-6 py-4 font-medium">Empleado</th>
+                          <th className="px-6 py-4 font-medium">Rol</th>
+                          <th className="px-6 py-4 font-medium text-center">Tallas (Pol / Pant / Calz)</th>
+                          <th className="px-6 py-4 font-medium">Estado</th>
+                          <th className="px-6 py-4 font-medium text-right">Acciones</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredUsers.length === 0 ? (
+                          <tr><td colSpan="5" className="py-12 text-center text-slate-400">No se encontraron empleados que coincidan con la búsqueda.</td></tr>
+                        ) : (
+                          filteredUsers.map(u => (
+                            <tr key={u.id} className={`hover:bg-slate-50 transition-colors ${!u.enabled ? 'opacity-60 bg-slate-50/50' : ''}`}>
+                              <td className="px-6 py-4">
+                                <div className="flex items-center gap-3">
+                                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-white shadow-sm ${u.role === 'admin' ? 'bg-indigo-500' : u.role === 'support' ? 'bg-slate-800' : 'bg-blue-500'}`}>
+                                    {u.name.charAt(0)}
+                                  </div>
+                                  <div>
+                                    <p className="font-semibold text-slate-800">{u.name}</p>
+                                    <p className="text-xs text-slate-500">{u.rut}</p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-6 py-4">
+                                <span className="text-slate-600 font-medium">
+                                  {u.role === 'user' ? 'Trabajador' : u.role === 'manager' ? 'Gestión' : u.role === 'admin' ? 'Administrador' : 'Soporte Técnico'}
+                                </span>
+                              </td>
+                              <td className="px-6 py-4">
+                                <div className="flex items-center justify-center gap-2">
+                                  <span className="bg-white border border-slate-200 shadow-sm px-2 py-1 rounded-md text-xs text-slate-700 font-medium w-10 text-center" title="Polera">{u.tallaCamisa || '-'}</span>
+                                  <span className="text-slate-300">/</span>
+                                  <span className="bg-white border border-slate-200 shadow-sm px-2 py-1 rounded-md text-xs text-slate-700 font-medium w-10 text-center" title="Pantalón">{u.tallaPantalon || '-'}</span>
+                                  <span className="text-slate-300">/</span>
+                                  <span className="bg-white border border-slate-200 shadow-sm px-2 py-1 rounded-md text-xs text-slate-700 font-medium w-10 text-center" title="Calzado">{u.tallaCalzado || '-'}</span>
+                                </div>
+                              </td>
+                              <td className="px-6 py-4">
+                                <span className={`text-xs font-medium px-2.5 py-1 rounded-md ${u.enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
+                                  {u.enabled ? 'Activo' : 'Inactivo'}
+                                </span>
+                              </td>
+                              <td className="px-6 py-4 text-right">
+                                <div className="flex justify-end gap-2">
+                                  <button onClick={() => { setEditingUser(u); setIsUserModalOpen(true); }} className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"><Edit2 size={18}/></button>
+                                  <button onClick={() => setUsers(users.map(user => user.id === u.id ? { ...user, enabled: !user.enabled } : user))} className={`p-2 rounded-lg transition-colors ${u.enabled ? 'text-red-500 hover:bg-red-50' : 'text-emerald-600 hover:bg-emerald-50'}`}>
+                                    {u.enabled ? <UserMinus size={18}/> : <CheckCircle size={18}/>}
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </Card>
+              </div>
+            )}
+
+            {/* VISTA: SOPORTE */}
+            {view === 'support_tools' && (
+              <div className="space-y-6 animate-in fade-in">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <Card className="border-l-4 border-l-red-500">
+                    <div className="flex items-center gap-3 mb-4 text-red-600"><Database/><h3 className="font-semibold">Mantenimiento de Base de Datos</h3></div>
+                    <p className="text-sm text-slate-600 mb-6">Acciones de limpieza profunda. Úsalas con precaución.</p>
+                    <Button onClick={() => { if(confirm("¿Seguro que desea vaciar toda la bitácora de turnos?")) setShifts([]); }} variant="danger" className="w-full">Borrar Todos los Turnos</Button>
+                  </Card>
+                  <Card className="bg-slate-900 border-0 p-0 overflow-hidden shadow-xl">
+                    <div className="p-4 border-b border-slate-800 text-slate-300 flex items-center gap-2"><Terminal size={16}/><span className="text-xs font-medium">Consola de Estado Interno</span></div>
+                    <pre className="p-4 text-xs text-emerald-400 font-mono overflow-auto h-32">
+                      {JSON.stringify({ activeShifts: shifts.length, users: users.length, status: "OK", timestamp: new Date().toISOString() }, null, 2)}
+                    </pre>
+                  </Card>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+
+      {/* MODALES */}
+
+      {/* Validación Disponibilidad / Emergencia */}
+      {isDispModalOpen && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+          <Card className="w-full max-w-md shadow-2xl animate-in zoom-in-95 duration-200">
+            <div className="text-center mb-6">
+              <div className="bg-blue-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 text-blue-600"><HelpCircle size={32} /></div>
+              <h3 className="text-xl font-semibold text-slate-800">Detalle de la Jornada</h3>
+              <p className="text-sm text-slate-600 mt-2">¿Atendió algún llamado de emergencia este día?</p>
+            </div>
+            <div className="bg-slate-50 p-5 rounded-xl border border-slate-200 mb-6">
+               <p className="text-xs text-slate-500 font-medium mb-3 text-center">Si fue emergencia, ingrese el horario:</p>
+               <div className="grid grid-cols-2 gap-4">
+                  <div><label className="text-xs text-slate-600 block mb-1">Entrada</label><input type="time" className="w-full p-2.5 border border-slate-300 rounded-lg text-sm bg-white" value={dispModalHours.entry} onChange={(e) => setDispModalHours({...dispModalHours, entry: e.target.value})} /></div>
+                  <div><label className="text-xs text-slate-600 block mb-1">Salida</label><input type="time" className="w-full p-2.5 border border-slate-300 rounded-lg text-sm bg-white" value={dispModalHours.exit} onChange={(e) => setDispModalHours({...dispModalHours, exit: e.target.value})} /></div>
+               </div>
+            </div>
+            <div className="flex flex-col gap-3">
+               <Button onClick={() => handleConfirmDisp(true)} className="py-3">Sí, Reportar Emergencia</Button>
+               <Button onClick={() => handleConfirmDisp(false)} variant="secondary" className="py-3 text-slate-600 hover:bg-slate-200 shadow-none">No, Solo Disponibilidad</Button>
+               <button onClick={() => setIsDispModalOpen(false)} className="text-sm text-slate-500 hover:text-slate-800 mt-2 font-medium">Cancelar</button>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* Modal Editor de Turnos (Admin/Gestión) */}
+      {isShiftEditorOpen && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+          <Card className="w-full max-w-lg shadow-2xl">
+            <div className="flex justify-between items-center mb-6">
+               <h3 className="text-lg font-semibold text-slate-800">{editingShift ? 'Editar Registro' : 'Nuevo Registro Manual'}</h3>
+               <button onClick={() => { setIsShiftEditorOpen(false); setEditingShift(null); }} className="text-slate-400 hover:text-slate-600 p-1"><X size={20}/></button>
+            </div>
+            <form onSubmit={handleAdminShiftSave} className="space-y-4">
+              <div><label className="text-xs font-medium text-slate-600 block mb-1">Trabajador</label><select name="userId" defaultValue={editingShift?.userId || ''} required className="w-full p-3 border border-slate-300 rounded-lg text-sm bg-white">{users.filter(u=>u.role==='user').map(u=>(<option key={u.id} value={u.id}>{u.name}</option>))}</select></div>
+              <div className="grid grid-cols-2 gap-4">
+                 <div><label className="text-xs font-medium text-slate-600 block mb-1">Fecha</label><input name="date" type="date" defaultValue={editingShift?.date || getTodayStr()} required className="w-full p-3 border border-slate-300 rounded-lg text-sm bg-white" /></div>
+                 <div><label className="text-xs font-medium text-slate-600 block mb-1">Jornada</label><select name="type" defaultValue={editingShift?.type || 'Jornada normal'} className="w-full p-3 border border-slate-300 rounded-lg text-sm bg-white"><option>Jornada normal</option><option>Jornada Viernes</option><option>Emergencia</option><option>Disponibilidad</option></select></div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                 <div><label className="text-xs font-medium text-slate-600 block mb-1">Entrada</label><input name="entry" type="time" defaultValue={editingShift?.entry || '08:00'} className="w-full p-3 border border-slate-300 rounded-lg text-sm bg-white" /></div>
+                 <div><label className="text-xs font-medium text-slate-600 block mb-1">Salida</label><input name="exit" type="time" defaultValue={editingShift?.exit || '18:00'} className="w-full p-3 border border-slate-300 rounded-lg text-sm bg-white" /></div>
+              </div>
+              <div><label className="text-xs font-medium text-slate-600 block mb-1">Ubicación</label><input name="location" defaultValue={editingShift?.location || ''} placeholder="Ej: Planta Sur" required className="w-full p-3 border border-slate-300 rounded-lg text-sm bg-white" /></div>
+              <Button type="submit" className="w-full py-3 mt-2">{editingShift ? 'Guardar Cambios' : 'Añadir Turno'}</Button>
+            </form>
+          </Card>
+        </div>
+      )}
+
+      {/* Modal Ficha de Usuario */}
+      {isUserModalOpen && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+          <Card className="w-full max-w-2xl shadow-2xl overflow-y-auto max-h-[90vh]">
+            <div className="flex justify-between items-center mb-6">
+               <div>
+                  <h3 className="text-lg font-semibold text-slate-800">{editingUser ? 'Editar Perfil' : 'Nuevo Integrante'}</h3>
+                  <p className="text-xs text-slate-500">Datos personales y logística</p>
+               </div>
+               <button onClick={() => setIsUserModalOpen(false)} className="text-slate-400 hover:text-slate-600 p-1"><X size={20}/></button>
+            </div>
+            <form onSubmit={(e) => {
+              e.preventDefault(); const f = e.target;
+              const d = { id: editingUser ? editingUser.id : Date.now().toString(), name: f.name.value, username: f.username.value, password: f.password.value, rut: f.rut.value, role: f.role.value, tallaCamisa: f.tallaCamisa.value, tallaPantalon: f.tallaPantalon.value, tallaCalzado: f.tallaCalzado.value, enabled: editingUser ? editingUser.enabled : true };
+              if (editingUser) setUsers(users.map(u => u.id === editingUser.id ? d : u)); else setUsers([...users, d]);
+              setIsUserModalOpen(false);
+            }} className="space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                 <div><label className="text-xs font-medium text-slate-600 block mb-1">Nombre Completo</label><input name="name" defaultValue={editingUser?.name} required className="w-full p-3 border border-slate-300 rounded-lg text-sm bg-white" /></div>
+                 <div><label className="text-xs font-medium text-slate-600 block mb-1">RUT</label><input name="rut" defaultValue={editingUser?.rut} required placeholder="12.345.678-9" className="w-full p-3 border border-slate-300 rounded-lg text-sm bg-white" /></div>
+                 <div><label className="text-xs font-medium text-slate-600 block mb-1">Usuario de Ingreso</label><input name="username" defaultValue={editingUser?.username} required className="w-full p-3 border border-slate-300 rounded-lg text-sm bg-white" /></div>
+                 <div><label className="text-xs font-medium text-slate-600 block mb-1">Nivel de Acceso</label><select name="role" defaultValue={editingUser?.role || 'user'} className="w-full p-3 border border-slate-300 rounded-lg text-sm bg-white"><option value="user">Usuario / Trabajador</option><option value="manager">Gestión</option><option value="admin">Administrador</option><option value="support">Soporte Técnico</option></select></div>
+                 <div className="sm:col-span-2"><label className="text-xs font-medium text-slate-600 block mb-1">Contraseña</label><input name="password" defaultValue={editingUser?.password} required className="w-full p-3 border border-slate-300 rounded-lg text-sm bg-white font-mono" /></div>
+              </div>
+              <div className="bg-slate-50 p-5 rounded-xl border border-slate-200">
+                 <p className="text-xs font-semibold text-slate-700 mb-3 text-center">Tallas Corporativas</p>
+                 <div className="grid grid-cols-3 gap-4">
+                    <div><label className="text-xs text-slate-500 block mb-1 text-center">Polera</label><select name="tallaCamisa" defaultValue={editingUser?.tallaCamisa || 'M'} className="w-full p-2.5 border border-slate-300 rounded-lg text-sm bg-white"><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option></select></div>
+                    <div><label className="text-xs text-slate-500 block mb-1 text-center">Pantalón</label><input name="tallaPantalon" defaultValue={editingUser?.tallaPantalon} placeholder="42" className="w-full p-2.5 border border-slate-300 rounded-lg text-sm bg-white text-center" /></div>
+                    <div><label className="text-xs text-slate-500 block mb-1 text-center">Calzado</label><input name="tallaCalzado" defaultValue={editingUser?.tallaCalzado} placeholder="40" className="w-full p-2.5 border border-slate-300 rounded-lg text-sm bg-white text-center" /></div>
+                 </div>
+              </div>
+              <Button type="submit" className="w-full py-3 mt-2">Guardar Empleado</Button>
+            </form>
+          </Card>
+        </div>
+      )}
+
+      {/* OVERLAY MÓVIL */}
+      {sidebarOpen && (<div className="fixed md:hidden inset-0 bg-slate-900/50 z-40 backdrop-blur-sm" onClick={() => setSidebarOpen(false)}></div>)}
+    </div>
+  );
+
+  function handleConfirmDisp(wasEmergency) {
+    if (wasEmergency) {
+      processSaveShift({ ...shiftForm, type: 'Emergencia', entry: dispModalHours.entry, exit: dispModalHours.exit });
+    } else {
+      processSaveShift(shiftForm);
+    }
+  }
+
+  function exportShiftsCSV() {
+    const h=['Trabajador','Día','Fecha','Jornada','Entrada','Salida','Lugar']; 
+    const r=shifts.map(s=>[s.userName,s.day,s.date,s.type,s.entry||'',s.exit||'',s.location]); 
+    const c="\uFEFF"+[h,...r].map(e=>e.join(";")).join("\n"); 
+    const b=new Blob([c],{type:'text/csv;charset=utf-8'}); 
+    const u=URL.createObjectURL(b); 
+    const l=document.createElement('a'); l.href=u; l.download=`Reporte_Turnos_${new Date().toLocaleDateString().replace(/\//g,'-')}.csv`; l.click();
+  }
+
+  function exportLogisticsCSV() {
+    const h=['Nombre','RUT','Polera','Pantalon','Calzado']; 
+    const r=users.filter(u=>u.role==='user').map(u=>[u.name,u.rut,u.tallaCamisa,u.tallaPantalon,u.tallaCalzado||'--']); 
+    const c="\uFEFF"+[h,...r].map(e=>e.join(";")).join("\n"); 
+    const b=new Blob([c],{type:'text/csv;charset=utf-8'}); 
+    const u=URL.createObjectURL(b); 
+    const l=document.createElement('a'); l.href=u; l.download='Logistica_Equipo.csv'; l.click();
+  }
+}
