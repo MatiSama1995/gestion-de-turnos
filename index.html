@@ -31,6 +31,16 @@ import {
   Search
 } from 'lucide-react';
 
+// --- CARGA DINÁMICA DE TAILWIND CSS ---
+// Esto asegura que los estilos se apliquen automáticamente en tu repositorio
+// sin necesidad de configuraciones adicionales.
+if (typeof document !== 'undefined' && !document.getElementById('tailwind-cdn')) {
+  const script = document.createElement('script');
+  script.id = 'tailwind-cdn';
+  script.src = 'https://cdn.tailwindcss.com';
+  document.head.appendChild(script);
+}
+
 // --- COMPONENTES DE UI ---
 const Card = ({ children, className = "" }) => (
   <div className={`bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 ${className}`}>
